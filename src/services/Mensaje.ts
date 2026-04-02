@@ -4,6 +4,7 @@ import MensajeModel, { IMensajeModel } from '../models/Mensaje';
 
 export class MensajeService {
     private io: SocketIOServer;
+    private activeUsers: Map<string, { id: string, name: string }> = new Map();
 
     constructor(io: SocketIOServer) {
         this.io = io;
@@ -15,6 +16,12 @@ export class MensajeService {
     public inicializarSockets(): void {
         this.io.on('connection', (socket: Socket) => {
             Logging.info(`Socket conectado: ${socket.id}`);
+
+            socket.on('user-join', (data: { id: string, name: string }) => {
+                this.activeUsers.set(socket.id, data);
+                Logging.info(`Usuario unido: ${data.name} (${data.id})`);
+                this.io.emit('active-users', Array.from(this.activeUsers.values()));
+            });
 
             /* 
             // Unirse a una sala de organización (DESACTIVADO PARA CHAT GLOBAL)
@@ -67,6 +74,12 @@ export class MensajeService {
             // Desconexión
             socket.on('disconnect', () => {
                 Logging.info(`Socket desconectado: ${socket.id}`);
+                if (this.activeUsers.has(socket.id)) {
+                    const userName = this.activeUsers.get(socket.id)?.name;
+                    Logging.info(`Usuario desconectado: ${userName}`);
+                    this.activeUsers.delete(socket.id);
+                    this.io.emit('active-users', Array.from(this.activeUsers.values()));
+                }
             });
         });
     }
